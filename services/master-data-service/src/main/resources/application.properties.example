@@ -20,6 +20,9 @@ jwt.expiration=7200000
 file.upload.dir=/app/uploads/logos
 file.upload.max-file-size=5242880
 file.upload.allowed-extensions=png,jpg,jpeg
+file.upload-inicio.dir=/app/uploads/inicio
+file.upload-inicio.max-file-size=5242880
+file.upload-inicio.allowed-extensions=pdf,png,jpg,jpeg
 
 spring.servlet.multipart.enabled=true
 spring.servlet.multipart.max-file-size=5MB

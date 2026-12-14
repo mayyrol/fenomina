@@ -6,6 +6,8 @@ spring:
     name: api-gateway
   cloud:
     gateway:
+      default-filters:
+         - RemoveRequestHeader=X-Internal-Api-Key
       routes:
         - id: auth-service
           uri: ${GATEWAY_ROUTE_AUTH_URI:http://localhost:8081}
@@ -23,7 +25,6 @@ spring:
           uri: ${GATEWAY_ROUTE_HISTORICOS_URI:http://localhost:8084}
           predicates:
             - Path=/api/historicos/**
-
 jwt:
   secret: REEMPLAZAR_CON_TU_JWT_SECRET
 

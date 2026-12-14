@@ -51,7 +51,14 @@ public class GlobalExceptionHandler {
             EmpleadoNotFoundException.class,
             ParametroGeneralNotFoundException.class,
             ConceptoNominaNotFoundException.class,
-            ContratoConceptoNotFoundException.class
+            ContratoConceptoNotFoundException.class,
+            ContratoConceptoNotFoundException.class,
+            InicioArchivoNotFoundException.class,
+            InicioArchivoNotFoundException.class,
+            FechaImportanteNotFoundException.class,
+            PoliticaNotFoundException.class,
+            PoliticaNotFoundException.class,
+            PublicacionForoNotFoundException.class
     })
     public ResponseEntity<Map<String, Object>> handleNotFoundExceptions(
             RuntimeException ex,
@@ -243,5 +250,20 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
 
+    @ExceptionHandler(InicioArchivoInvalidoException.class)
+    public ResponseEntity<Map<String, Object>> handleInicioArchivoInvalido(
+            InicioArchivoInvalidoException ex,
+            WebRequest request) {
+
+        Map<String, Object> response = buildErrorResponse(
+                HttpStatus.BAD_REQUEST,
+                ex.getMessage(),
+                request
+        );
+
+        log.warn("Archivo inválido: {}", ex.getMessage());
+
+        return ResponseEntity.badRequest().body(response);
+    }
 
 }

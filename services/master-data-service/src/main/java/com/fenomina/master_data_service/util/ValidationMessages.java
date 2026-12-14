@@ -50,6 +50,29 @@ public final class ValidationMessages {
     public static final String FILE_UPLOAD_ERROR = "Error al subir el archivo";
     public static final String FILE_DELETE_ERROR = "Error al eliminar el archivo";
 
+    // Archivos de Inicio
+    public static final String INICIO_ARCHIVO_NO_ENCONTRADO = "Archivo no encontrado";
+    public static final String INICIO_ARCHIVO_RUTA_INVALIDA = "La ruta del archivo no es válida";
+
+    // Fechas importantes
+    public static final String FECHA_TITULO_REQUIRED = "El título es obligatorio";
+    public static final String FECHA_TITULO_SIZE = "El título no puede tener más de 100 caracteres";
+    public static final String FECHA_NOT_FOUND = "Fecha importante no encontrada";
+
+    // Políticas
+    public static final String POLITICA_TITULO_REQUIRED = "El título es obligatorio";
+    public static final String POLITICA_TITULO_SIZE = "El título no puede tener más de 150 caracteres";
+    public static final String POLITICA_NOT_FOUND = "Política no encontrada";
+
+    // Cumpleaños
+    public static final String CUMPLEANOS_SOLO_PDF = "El calendario de cumpleaños solo admite archivos PDF";
+
+    // Foro
+    public static final String FORO_TITULO_REQUIRED = "El título es obligatorio";
+    public static final String FORO_TITULO_SIZE = "El título no puede tener más de 200 caracteres";
+    public static final String FORO_NOT_FOUND = "Publicación no encontrada";
+    public static final String FORO_PERIODO_INVALIDO = "Periodo no válido. Use: 7dias, 15dias, 1mes o antiguo";
+
     // Seguridad
     public static final String UNAUTHORIZED = "No tiene permisos para realizar esta operación";
     public static final String FORBIDDEN_EMPRESA_ACCESS = "No tiene acceso a esta empresa";
