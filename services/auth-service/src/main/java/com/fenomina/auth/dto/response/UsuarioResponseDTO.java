@@ -28,4 +28,5 @@ public class UsuarioResponseDTO {
     private Boolean bloqueadoLogin;
     private Integer intentosFallidosLogin;
     private LocalDateTime fechaBloqueo;
+    private Boolean tieneFoto;
 }

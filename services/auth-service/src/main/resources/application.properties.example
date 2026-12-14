@@ -21,6 +21,16 @@ jwt.secret=REEMPLAZAR_CON_CLAVE_ALEATORIA_LARGA
 jwt.expiration=7200000
 jwt.refresh-expiration=604800000
 
+# Fotos de perfil
+file.upload-usuario.dir=${FILE_UPLOAD_DIR_USUARIOS:/app/uploads/usuarios}
+file.upload-usuario.max-file-size=5242880
+file.upload-usuario.allowed-extensions=png,jpg,jpeg
+
+spring.servlet.multipart.enabled=true
+spring.servlet.multipart.max-file-size=5MB
+spring.servlet.multipart.max-request-size=6MB
+server.tomcat.max-swallow-size=10MB
+
 logging.level.root=INFO
 logging.level.com.fenomina.auth=DEBUG
 logging.level.org.springframework.web=DEBUG

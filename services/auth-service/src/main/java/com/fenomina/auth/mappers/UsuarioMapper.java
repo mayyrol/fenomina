@@ -31,6 +31,7 @@ public class UsuarioMapper {
                 .fechaBloqueo(usuario.getFechaBloqueo())
                 .ultimoLogin(usuario.getUltimoLogin())
                 .createdAt(usuario.getCreatedAt())
+                .tieneFoto(usuario.getFotoUrl() != null)
                 .build();
     }
 }

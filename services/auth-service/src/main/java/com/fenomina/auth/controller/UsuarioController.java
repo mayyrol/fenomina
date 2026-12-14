@@ -14,6 +14,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import com.fenomina.auth.entity.Usuario;
+import com.fenomina.auth.security.CustomUserDetails;
+import com.fenomina.auth.utils.FileUtils;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -33,19 +42,40 @@ public class UsuarioController {
      * Crear nuevo usuario.
      * Solo SUPER_ADMIN puede crear usuarios.
      */
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<UsuarioResponseDTO> crearUsuario(
             @Valid @RequestBody RegistroUsuarioRequestDTO registroDTO,
             HttpServletRequest request) {
 
-        String ipAddress = IpUtils.getClientIp(request);
+        return crear(registroDTO, null, request);
+    }
 
-        log.info("Creando nuevo usuario: {} desde IP: {}", registroDTO.getUserName(), ipAddress);
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<UsuarioResponseDTO> crearUsuarioConFoto(
+            @RequestPart("datos") @Valid RegistroUsuarioRequestDTO registroDTO,
+            @RequestPart(value = "foto", required = false) MultipartFile foto,
+            HttpServletRequest request) {
 
-        UsuarioResponseDTO response = usuarioService.crearUsuario(registroDTO, ipAddress);
+        return crear(registroDTO, foto, request);
+    }
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    /**
+     * Foto del usuario autenticado. Disponible para cualquier rol.
+     */
+    @GetMapping("/me/foto")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Resource> obtenerMiFoto(
+            @AuthenticationPrincipal CustomUserDetails principal) {
+
+        return responderFoto(principal.getUsuario());
+    }
+
+    @GetMapping("/{id}/foto")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Resource> obtenerFoto(@PathVariable("id") Long id) {
+        return responderFoto(usuarioService.obtenerUsuarioPorId(id));
     }
 
     /**
@@ -140,5 +170,60 @@ public class UsuarioController {
         usuarioService.desbloquearLoginUsuario(id, ipAddress);
 
         return ResponseEntity.ok(new MessageResponseDTO("Login desbloqueado exitosamente"));
+    }
+
+    @PutMapping(value = "/{id}/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<UsuarioResponseDTO> actualizarFoto(
+            @PathVariable("id") Long id,
+            @RequestPart("foto") MultipartFile foto,
+            HttpServletRequest request) {
+
+        String ipAddress = IpUtils.getClientIp(request);
+        log.info("Actualizando foto del usuario ID: {} desde IP: {}", id, ipAddress);
+
+        return ResponseEntity.ok(usuarioService.actualizarFoto(id, foto, ipAddress));
+    }
+
+    @DeleteMapping("/{id}/foto")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Void> eliminarFoto(
+            @PathVariable("id") Long id,
+            HttpServletRequest request) {
+
+        String ipAddress = IpUtils.getClientIp(request);
+        log.info("Eliminando foto del usuario ID: {} desde IP: {}", id, ipAddress);
+
+        usuarioService.eliminarFoto(id, ipAddress);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    private ResponseEntity<UsuarioResponseDTO> crear(
+            RegistroUsuarioRequestDTO registroDTO,
+            MultipartFile foto,
+            HttpServletRequest request) {
+
+        String ipAddress = IpUtils.getClientIp(request);
+
+        log.info("Creando nuevo usuario: {} desde IP: {}", registroDTO.getUserName(), ipAddress);
+
+        UsuarioResponseDTO response = usuarioService.crearUsuario(registroDTO, foto, ipAddress);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    private ResponseEntity<Resource> responderFoto(Usuario usuario) {
+        Resource foto = usuarioService.obtenerFoto(usuario);
+
+        MediaType tipo = "png".equals(FileUtils.getFileExtension(foto.getFilename()))
+                ? MediaType.IMAGE_PNG
+                : MediaType.IMAGE_JPEG;
+
+        return ResponseEntity.ok()
+                .contentType(tipo)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.inline().filename(foto.getFilename()).build().toString())
+                .body(foto);
     }
 }
