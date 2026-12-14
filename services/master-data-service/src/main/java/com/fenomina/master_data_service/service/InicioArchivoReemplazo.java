@@ -36,4 +36,13 @@ public class InicioArchivoReemplazo {
         // Se conserva el final para no perder la extensión
         return nombre.length() <= MAX_NOMBRE ? nombre : nombre.substring(nombre.length() - MAX_NOMBRE);
     }
+
+    public void eliminarTrasCommit(String ruta) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                storageService.deleteFile(ruta);
+            }
+        });
+    }
 }

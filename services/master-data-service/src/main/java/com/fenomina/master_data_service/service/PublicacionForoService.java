@@ -12,4 +12,6 @@ public interface PublicacionForoService {
     PublicacionForoResponseDTO findById(Long id);
 
     PublicacionForoResponseDTO create(PublicacionForoRequestDTO request, MultipartFile archivo);
+
+    void delete(Long id);
 }

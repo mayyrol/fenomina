@@ -13,4 +13,6 @@ public interface PoliticaService {
     PoliticaResponseDTO create(PoliticaRequestDTO request, MultipartFile archivo);
 
     PoliticaResponseDTO update(Long id, PoliticaRequestDTO request, MultipartFile archivo);
+
+    void delete(Long id);
 }

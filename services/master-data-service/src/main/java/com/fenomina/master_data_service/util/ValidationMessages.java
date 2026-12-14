@@ -73,6 +73,10 @@ public final class ValidationMessages {
     public static final String FORO_NOT_FOUND = "Publicación no encontrada";
     public static final String FORO_PERIODO_INVALIDO = "Periodo no válido. Use: 7dias, 15dias, 1mes o antiguo";
 
+    // Eliminación
+    public static final String FECHA_NO_ELIMINABLE = "Las fechas iniciales no se pueden eliminar";
+    public static final String POLITICA_NO_ELIMINABLE = "Las políticas iniciales no se pueden eliminar";
+
     // Seguridad
     public static final String UNAUTHORIZED = "No tiene permisos para realizar esta operación";
     public static final String FORBIDDEN_EMPRESA_ACCESS = "No tiene acceso a esta empresa";

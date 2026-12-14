@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -69,5 +70,24 @@ public class FechaImportanteServiceImpl implements FechaImportanteService {
         entity.setArchivoUrl(archivos.guardar(
                 archivo, InicioFileStorageService.CARPETA_FECHAS, entity.getArchivoUrl()));
         entity.setArchivoNombreOriginal(archivos.nombreOriginal(archivo));
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        FechaImportante entity = repository.findByIdActive(id)
+                .orElseThrow(() -> new FechaImportanteNotFoundException(ValidationMessages.FECHA_NOT_FOUND));
+
+        if (entity.getTipo() != TipoFechaImportante.OTRO) {
+            throw new IllegalStateException(ValidationMessages.FECHA_NO_ELIMINABLE);
+        }
+
+        archivos.eliminarTrasCommit(entity.getArchivoUrl());
+        entity.setArchivoUrl(null);
+        entity.setArchivoNombreOriginal(null);
+        entity.setDeletedAt(LocalDateTime.now());
+        repository.save(entity);
+
+        log.info("Fecha importante eliminada: {}", id);
     }
 }

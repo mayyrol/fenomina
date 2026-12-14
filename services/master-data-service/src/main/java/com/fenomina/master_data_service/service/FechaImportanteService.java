@@ -13,4 +13,6 @@ public interface FechaImportanteService {
     FechaImportanteResponseDTO create(FechaImportanteRequestDTO request, MultipartFile archivo);
 
     FechaImportanteResponseDTO update(Long id, FechaImportanteRequestDTO request, MultipartFile archivo);
+
+    void delete(Long id);
 }

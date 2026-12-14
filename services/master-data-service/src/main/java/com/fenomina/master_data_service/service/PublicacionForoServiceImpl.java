@@ -78,4 +78,19 @@ public class PublicacionForoServiceImpl implements PublicacionForoService {
 
         return mapper.toResponseDTO(guardada);
     }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        PublicacionForo entity = repository.findByIdActive(id)
+                .orElseThrow(() -> new PublicacionForoNotFoundException(ValidationMessages.FORO_NOT_FOUND));
+
+        archivos.eliminarTrasCommit(entity.getArchivoUrl());
+        entity.setArchivoUrl(null);
+        entity.setArchivoNombreOriginal(null);
+        entity.setDeletedAt(LocalDateTime.now());
+        repository.save(entity);
+
+        log.info("Publicación de foro eliminada: {}", id);
+    }
 }

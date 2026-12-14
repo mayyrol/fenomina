@@ -42,4 +42,11 @@ public class PublicacionForoController {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request, archivo));
     }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'RRHH')")
+    public ResponseEntity<Void> delete(@PathVariable("id") Long id) {
+        service.delete(id);
+        return ResponseEntity.noContent().build();
+    }
 }
