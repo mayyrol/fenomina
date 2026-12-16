@@ -19,5 +19,10 @@ public record ProcesoLiquidacionResponseDTO(
         Integer cantidadEmpleados,
         BigDecimal totalNeto,
         BigDecimal totalIntereses,
-        List<String> advertencias
+        List<String> advertencias,
+        String comentarioAuditoria,
+        Long comentarioPor,
+        LocalDateTime comentarioAt,
+        Long comentarioCheckPor,
+        LocalDateTime comentarioCheckAt
 ) {}

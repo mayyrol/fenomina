@@ -11,6 +11,7 @@ import com.fenomina.payroll_engine.repository.ProcesoLiquidacionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import lombok.extern.slf4j.Slf4j;
+import com.fenomina.payroll_engine.security.SecurityUtils;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -25,6 +26,13 @@ public class ProcesoLiquidacionMapper {
     private final CabeceraLiquiPrestacionRepository cabeceraLiquiPrestacionRepository;
     private final DetalleLiquiPrestacionRepository detalleLiquiPrestacionRepository;
     private final ProcesoLiquidacionRepository procesoLiquidacionRepository;
+    private static final java.util.Set<String> ROLES_VEN_COMENTARIO =
+            java.util.Set.of("SUPER_ADMIN", "RRHH", "AUDITOR");
+
+    private boolean puedeVerComentario() {
+        String rol = SecurityUtils.getCurrentUserRole();
+        return rol != null && ROLES_VEN_COMENTARIO.contains(rol);
+    }
 
     public ProcesoLiquidacionResponseDTO toResponse(ProcesoLiquidacion proceso) {
         Integer cantidadEmpleados;
@@ -87,6 +95,7 @@ public class ProcesoLiquidacionMapper {
                 log.info("Total intereses calculado: {}", totalIntereses);
             }
         }
+        boolean verComentario = puedeVerComentario();
 
         return new ProcesoLiquidacionResponseDTO(
                 proceso.getProcesoLiquiId(),
@@ -104,7 +113,12 @@ public class ProcesoLiquidacionMapper {
                 cantidadEmpleados != null ? cantidadEmpleados : 0,
                 totalNeto != null ? totalNeto : BigDecimal.ZERO,
                 totalIntereses,
-                List.of()
+                List.of(),
+                verComentario ? proceso.getComentarioAuditoria() : null,
+                verComentario ? proceso.getComentarioPor() : null,
+                verComentario ? proceso.getComentarioAt() : null,
+                verComentario ? proceso.getComentarioCheckPor() : null,
+                verComentario ? proceso.getComentarioCheckAt() : null
         );
     }
 
@@ -199,6 +213,8 @@ public class ProcesoLiquidacionMapper {
                 }
             }
         }
+        boolean verComentario = puedeVerComentario();
+
         return procesos.stream()
                 .map(proceso -> {
                     boolean esNomina = proceso.getTipoProceso() != null &&
@@ -271,7 +287,12 @@ public class ProcesoLiquidacionMapper {
                             cantidadEmpleados != null ? cantidadEmpleados : 0,
                             totalNeto != null ? totalNeto : BigDecimal.ZERO,
                             totalIntereses,
-                            List.of()
+                            List.of(),
+                            verComentario ? proceso.getComentarioAuditoria() : null,
+                            verComentario ? proceso.getComentarioPor() : null,
+                            verComentario ? proceso.getComentarioAt() : null,
+                            verComentario ? proceso.getComentarioCheckPor() : null,
+                            verComentario ? proceso.getComentarioCheckAt() : null
                     );
                 })
                 .toList();
