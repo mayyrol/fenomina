@@ -26,4 +26,10 @@ public interface ProcesoLiquidacionService {
     List<ProcesoLiquidacion> findByEmpresa(Long empresaId);
 
     void eliminar(Long procesoId);
+
+    ProcesoLiquidacion comentar(Long procesoId, String comentario, Long usuarioId);
+
+    ProcesoLiquidacion marcarComentarioRevisado(Long procesoId, Long usuarioId);
+
+    ProcesoLiquidacion borrarComentario(Long procesoId, Long usuarioId);
 }

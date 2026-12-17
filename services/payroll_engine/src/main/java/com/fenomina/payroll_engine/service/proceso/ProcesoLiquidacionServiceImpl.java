@@ -18,6 +18,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.fenomina.payroll_engine.exception.ComentarioNoPermitidoException;
+import java.time.LocalDateTime;
 
 import java.util.ArrayList;
 import java.util.Map;
@@ -34,6 +36,11 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
     private static final List<EstadoProceso> ESTADOS_ACTIVOS = List.of(
             EstadoProceso.BORRADOR,
             EstadoProceso.CERRADO,
+            EstadoProceso.PENDIENTE_PAGO,
+            EstadoProceso.PAGADO
+    );
+
+    private static final List<EstadoProceso> ESTADOS_COMENTABLES = List.of(
             EstadoProceso.PENDIENTE_PAGO,
             EstadoProceso.PAGADO
     );
@@ -172,6 +179,68 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
                 .orElseThrow(() -> new ProcesoLiquidacionNotFoundException(
                         String.format("Proceso de liquidación no encontrado: %d", procesoId)
                 ));
+    }
+
+    @Override
+    @Transactional
+    public ProcesoLiquidacion comentar(Long procesoId, String comentario, Long usuarioId) {
+        ProcesoLiquidacion proceso = findById(procesoId);
+
+        if (!ESTADOS_COMENTABLES.contains(proceso.getEstadoProcNomina())) {
+            throw new ComentarioNoPermitidoException(
+                    "Solo se puede comentar un proceso en estado PENDIENTE_PAGO o PAGADO. "
+                            + "Estado actual: " + proceso.getEstadoProcNomina());
+        }
+
+        proceso.setComentarioAuditoria(comentario.trim());
+        proceso.setComentarioPor(usuarioId);
+        proceso.setComentarioAt(LocalDateTime.now());
+        // Un comentario nuevo siempre queda pendiente de revisión
+        proceso.setComentarioCheckPor(null);
+        proceso.setComentarioCheckAt(null);
+
+        log.info("Comentario registrado - proceso: {}, usuario: {}", procesoId, usuarioId);
+        return procesoRepository.save(proceso);
+    }
+
+    @Override
+    @Transactional
+    public ProcesoLiquidacion marcarComentarioRevisado(Long procesoId, Long usuarioId) {
+        ProcesoLiquidacion proceso = findById(procesoId);
+
+        // Idempotente: sin comentario o ya revisado, no hay nada que cambiar
+        if (proceso.getComentarioAuditoria() == null
+                || proceso.getComentarioCheckAt() != null) {
+            return proceso;
+        }
+
+        proceso.setComentarioCheckPor(usuarioId);
+        proceso.setComentarioCheckAt(LocalDateTime.now());
+
+        log.info("Comentario revisado - proceso: {}, usuario: {}", procesoId, usuarioId);
+        return procesoRepository.save(proceso);
+    }
+
+    @Override
+    @Transactional
+    public ProcesoLiquidacion borrarComentario(Long procesoId, Long usuarioId) {
+        ProcesoLiquidacion proceso = findById(procesoId);
+
+        // Idempotente: si no hay comentario, no se hace nada
+        if (proceso.getComentarioAuditoria() == null) {
+            return proceso;
+        }
+
+        log.info("Comentario borrado - proceso: {}, usuario: {}, texto: '{}'",
+                procesoId, usuarioId, proceso.getComentarioAuditoria());
+
+        proceso.setComentarioAuditoria(null);
+        proceso.setComentarioPor(null);
+        proceso.setComentarioAt(null);
+        proceso.setComentarioCheckPor(null);
+        proceso.setComentarioCheckAt(null);
+
+        return procesoRepository.save(proceso);
     }
 
     @Override

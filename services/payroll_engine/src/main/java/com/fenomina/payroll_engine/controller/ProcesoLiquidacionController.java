@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import com.fenomina.payroll_engine.dto.request.ComentarioProcesoRequestDTO;
 
 import java.util.List;
 
@@ -134,11 +135,53 @@ public class ProcesoLiquidacionController {
                     response.cantidadEmpleados(),
                     response.totalNeto(),
                     response.totalIntereses(),
-                    resultado.advertencias()
+                    resultado.advertencias(),
+                    response.comentarioAuditoria(),
+                    response.comentarioPor(),
+                    response.comentarioAt(),
+                    response.comentarioCheckPor(),
+                    response.comentarioCheckAt()
             );
         }
 
         return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/{id}/comentario")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'AUDITOR')")
+    public ResponseEntity<ProcesoLiquidacionResponseDTO> comentar(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody ComentarioProcesoRequestDTO request
+    ) {
+        Long usuarioId = SecurityUtils.getCurrentUserId();
+        log.info("Comentando proceso: {} - usuario: {}", id, usuarioId);
+
+        ProcesoLiquidacion proceso = procesoService.comentar(id, request.comentario(), usuarioId);
+        return ResponseEntity.ok(mapper.toResponse(proceso));
+    }
+
+    @PatchMapping("/{id}/comentario/check")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'RRHH')")
+    public ResponseEntity<ProcesoLiquidacionResponseDTO> marcarComentarioRevisado(
+            @PathVariable("id") Long id
+    ) {
+        Long usuarioId = SecurityUtils.getCurrentUserId();
+        log.info("Marcando comentario como revisado - proceso: {}, usuario: {}", id, usuarioId);
+
+        ProcesoLiquidacion proceso = procesoService.marcarComentarioRevisado(id, usuarioId);
+        return ResponseEntity.ok(mapper.toResponse(proceso));
+    }
+
+    @DeleteMapping("/{id}/comentario")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'AUDITOR')")
+    public ResponseEntity<ProcesoLiquidacionResponseDTO> borrarComentario(
+            @PathVariable("id") Long id
+    ) {
+        Long usuarioId = SecurityUtils.getCurrentUserId();
+        log.info("Borrando comentario - proceso: {}, usuario: {}", id, usuarioId);
+
+        ProcesoLiquidacion proceso = procesoService.borrarComentario(id, usuarioId);
+        return ResponseEntity.ok(mapper.toResponse(proceso));
     }
 
     @DeleteMapping("/{id}")

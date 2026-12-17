@@ -60,6 +60,21 @@ public class ProcesoLiquidacion {
     @Column(name = "updated_by")
     private Long updatedBy;
 
+    @Column(name = "comentario_auditoria", length = 500)
+    private String comentarioAuditoria;
+
+    @Column(name = "comentario_por")
+    private Long comentarioPor;
+
+    @Column(name = "comentario_at")
+    private LocalDateTime comentarioAt;
+
+    @Column(name = "comentario_check_por")
+    private Long comentarioCheckPor;
+
+    @Column(name = "comentario_check_at")
+    private LocalDateTime comentarioCheckAt;
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();

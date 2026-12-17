@@ -5,6 +5,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import java.util.stream.Collectors;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -105,6 +107,26 @@ public class GlobalExceptionHandler {
     ) {
         log.warn("Envío bloqueado, sin correos registrados: {}", ex.getMessage());
         return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+    }
+
+    @ExceptionHandler(ComentarioNoPermitidoException.class)
+    public ResponseEntity<Map<String, Object>> handleComentarioNoPermitido(
+            ComentarioNoPermitidoException ex
+    ) {
+        log.warn("Comentario no permitido: {}", ex.getMessage());
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> handleBodyInvalido(
+            MethodArgumentNotValidException ex
+    ) {
+        String detalle = ex.getBindingResult().getFieldErrors().stream()
+                .map(e -> e.getField() + ": " + e.getDefaultMessage())
+                .collect(Collectors.joining("; "));
+        log.warn("Solicitud inválida: {}", detalle);
+        return buildResponse(HttpStatus.BAD_REQUEST,
+                detalle.isBlank() ? "Solicitud inválida" : detalle);
     }
 
     private ResponseEntity<Map<String, Object>> buildResponse(
