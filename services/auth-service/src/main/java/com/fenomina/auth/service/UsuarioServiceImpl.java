@@ -14,6 +14,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.fenomina.auth.utils.FileUtils;
+import org.springframework.core.io.Resource;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,10 +35,11 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final AuditLogService auditLogService;
     private final UsuarioMapper usuarioMapper;
     private final RefreshTokenService refreshTokenService;
+    private final UsuarioFotoStorageService fotoStorageService;
 
     @Override
     @Transactional
-    public UsuarioResponseDTO crearUsuario(RegistroUsuarioRequestDTO dto, String ipAddress) {
+    public UsuarioResponseDTO crearUsuario(RegistroUsuarioRequestDTO dto, MultipartFile foto, String ipAddress) {
         // Validar que no exista el username
         if (existeUsername(dto.getUserName())) {
             throw AuthException.usuarioYaExiste(dto.getUserName());
@@ -67,6 +71,10 @@ public class UsuarioServiceImpl implements UsuarioService {
             // Si no hay usuario autenticado (usuario maestro inicial), dejar null
         }
 
+        if (!FileUtils.isFileEmpty(foto)) {
+            usuario.setFotoUrl(fotoStorageService.storeFile(foto));
+        }
+
         Usuario usuarioGuardado = usuarioRepository.save(usuario);
 
         // Obtener usuario creador
@@ -78,6 +86,14 @@ public class UsuarioServiceImpl implements UsuarioService {
         log.info("Usuario creado exitosamente: {}", usuarioGuardado.getUserName());
 
         return usuarioMapper.toResponseDTO(usuarioGuardado);
+    }
+
+    @Override
+    public Resource obtenerFoto(Usuario usuario) {
+        if (usuario.getFotoUrl() == null) {
+            throw AuthException.fotoNoEncontrada();
+        }
+        return fotoStorageService.loadFileAsResource(usuario.getFotoUrl());
     }
 
     @Override
@@ -290,6 +306,49 @@ public class UsuarioServiceImpl implements UsuarioService {
         log.info("Login desbloqueado para usuario: {} por {}", usuario.getUserName(), usuarioAdmin.getUserName());
     }
 
+    @Override
+    @Transactional
+    public UsuarioResponseDTO actualizarFoto(Long id, MultipartFile foto, String ipAddress) {
+        Usuario usuario = obtenerUsuarioPorId(id);
+        String fotoAnterior = usuario.getFotoUrl();
+
+        usuario.setFotoUrl(fotoStorageService.storeFile(foto));
+        fotoStorageService.deleteFileAfterCommit(fotoAnterior);
+
+        String cambio = fotoAnterior == null ? "foto de perfil agregada" : "foto de perfil actualizada";
+
+        return usuarioMapper.toResponseDTO(guardarCambioFoto(usuario, cambio, ipAddress));
+    }
+
+    @Override
+    @Transactional
+    public void eliminarFoto(Long id, String ipAddress) {
+        Usuario usuario = obtenerUsuarioPorId(id);
+
+        if (usuario.getFotoUrl() == null) {
+            throw AuthException.fotoNoEncontrada();
+        }
+
+        fotoStorageService.deleteFileAfterCommit(usuario.getFotoUrl());
+        usuario.setFotoUrl(null);
+
+        guardarCambioFoto(usuario, "foto de perfil eliminada", ipAddress);
+    }
+
+    private Usuario guardarCambioFoto(Usuario usuario, String cambio, String ipAddress) {
+        Usuario usuarioEditor = obtenerUsuarioActual();
+
+        usuario.setUpdatedAt(LocalDateTime.now());
+        usuario.setUpdatedBy(usuarioEditor.getUsuarioId());
+
+        Usuario usuarioActualizado = usuarioRepository.save(usuario);
+
+        auditLogService.registrarActualizacionUsuario(usuarioEditor, usuarioActualizado, ipAddress, cambio);
+
+        log.info("Usuario {}: {}", usuarioActualizado.getUserName(), cambio);
+
+        return usuarioActualizado;
+    }
 
 }
 

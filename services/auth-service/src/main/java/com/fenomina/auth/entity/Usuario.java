@@ -47,6 +47,9 @@ public class Usuario {
     @Column(name = "fk_id_empresa")
     private Long fkIdEmpresa; // NULL = acceso a todas las empresas
 
+    @Column(name = "foto_url", length = 255)
+    private String fotoUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "rol_usuario", nullable = false, length = 20)
     private RolUsuario rolUsuario;

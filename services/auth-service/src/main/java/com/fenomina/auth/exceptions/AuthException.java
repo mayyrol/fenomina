@@ -97,4 +97,24 @@ public class AuthException extends RuntimeException {
                 "AUTH_008"
         );
     }
+
+    public static AuthException archivoInvalido(String mensaje) {
+        return new AuthException(mensaje, HttpStatus.BAD_REQUEST, "AUTH_010");
+    }
+
+    public static AuthException fotoNoEncontrada() {
+        return new AuthException(
+                "El usuario no tiene foto de perfil.",
+                HttpStatus.NOT_FOUND,
+                "AUTH_011"
+        );
+    }
+
+    public static AuthException errorAlmacenamiento() {
+        return new AuthException(
+                "No se pudo almacenar el archivo.",
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "AUTH_012"
+        );
+    }
 }
