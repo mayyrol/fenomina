@@ -67,19 +67,9 @@ public class NotificacionVacacionesService {
                         hoy
                 );
 
-                // Traer la notificación recién insertada o ya existente
-                nuevas.add(NotificacionVacacionesDTO.builder()
-                        .fkEmpleadoId(empleadoId)
-                        .fkIdEmpresa(empresa.getEmpresaId())
-                        .nombreEmpresa(empresa.getNombreEmpresa())
-                        .documentoEmp(documento)
-                        .nombresEmp(nombres)
-                        .apellidosEmp(apellidos)
-                        .proximaFechaVac(proximaFecha)
-                        .diasRestantes((int) diasRestantes)
-                        .fechaDisparo(hoy)
-                        .leida(false)
-                        .build());
+                notificacionRepository
+                        .findByFkEmpleadoIdAndProximaFechaVac(empleadoId, proximaFecha)
+                        .ifPresent(n -> nuevas.add(toDTO(n)));
             }
         }
 
