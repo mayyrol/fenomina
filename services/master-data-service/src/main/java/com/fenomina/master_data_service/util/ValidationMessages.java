@@ -42,7 +42,10 @@ public final class ValidationMessages {
     public static final String CONTRATO_CONCEPTO_DUPLICATE = "El empleado ya tiene asignado este concepto";
     public static final String CONTRATO_CONCEPTO_NOT_FOUND = "Contrato de concepto no encontrado";
     public static final String CONTRATO_CONCEPTO_VALOR_REQUIRED = "El valor fijo es obligatorio para este tipo de concepto";
-
+    public static final String CONTRATO_CONCEPTO_NO_PERMITIDO =
+            "Este concepto no puede asignarse como permanente. Solo se permiten: "
+                    + "Otros pagos que constituyen salario, "
+                    + "Otros pagos que no constituyen salario permanente y Retención en la fuente";
     // Archivo
     public static final String FILE_EMPTY = "El archivo está vacío";
     public static final String FILE_INVALID_EXTENSION = "Extensión de archivo no permitida. Solo se permiten: ";

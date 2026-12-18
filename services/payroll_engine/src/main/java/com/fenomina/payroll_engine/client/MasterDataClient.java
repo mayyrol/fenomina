@@ -28,7 +28,7 @@ public interface MasterDataClient {
     );
 
     @GetMapping("/api/master/empleados/{empleadoId}/conceptos")
-    List<ContratoConceptoDTO> findConceptosFijosByEmpleado(
+    List<ContratoConceptoMasterDTO> findConceptosContratoByEmpleado(
             @PathVariable("empleadoId") Long empleadoId,
             @RequestHeader("X-Internal-Api-Key") String internalApiKey
     );

@@ -20,6 +20,7 @@ public class DevengoCalculado {
     private final boolean esAuxilioTransporte;
     private final boolean esInformativo;
     private final Long novedadId;
+    private final Long contratoConceptId;
     private final String textoInformativo;
     private final String observacion;
 }

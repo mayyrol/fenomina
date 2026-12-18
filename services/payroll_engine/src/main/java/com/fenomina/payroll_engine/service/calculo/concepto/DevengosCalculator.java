@@ -8,6 +8,7 @@ import com.fenomina.payroll_engine.client.dto.ContratoConceptoDTO;
 import com.fenomina.payroll_engine.repository.ReporteNominaDetalleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import com.fenomina.payroll_engine.domain.vo.ConceptosPermanentes;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -70,22 +71,23 @@ public class DevengosCalculator {
             }
         }
 
-        for (ContratoConceptoDTO conceptoFijo : ctx.getConceptosFijos()) {
-            if (Boolean.TRUE.equals(conceptoFijo.esSalario())
-                    && conceptoFijo.valorFijo() != null
-                    && conceptoFijo.valorFijo().compareTo(BigDecimal.ZERO) > 0) {
+        for (ContratoConceptoDTO fijo : ctx.getConceptosFijos()) {
+            // La retención permanente se trata en DeduccionesCalculator
+            if (!"DEVENGO".equals(fijo.categoriaConcepto())) continue;
+            if (fijo.valorFijo() == null || fijo.valorFijo().compareTo(BigDecimal.ZERO) <= 0) continue;
 
-                devengos.add(DevengoCalculado.builder()
-                        .concepNominaId(conceptoFijo.conceptoNominaId())
-                        .nombreConcepto(conceptoFijo.nombreConcepto())
-                        .cantidad(null)
-                        .baseCalculo(conceptoFijo.valorFijo())
-                        .valorResultado(conceptoFijo.valorFijo())
-                        .esSalario(true)
-                        .esIbc(Boolean.TRUE.equals(conceptoFijo.esIbc()))
-                        .esAuxilioTransporte(false)
-                        .build());
-            }
+            devengos.add(DevengoCalculado.builder()
+                    .concepNominaId(fijo.conceptoNominaId())
+                    .nombreConcepto(fijo.nombreConcepto())
+                    .cantidad(null)
+                    .baseCalculo(fijo.valorFijo())
+                    .valorResultado(fijo.valorFijo())
+                    .esSalario(Boolean.TRUE.equals(fijo.esSalario()))
+                    .esIbc(Boolean.TRUE.equals(fijo.esIbc()))
+                    .esAuxilioTransporte(false)
+                    .contratoConceptId(fijo.contratoConceptId())
+                    .observacion(ConceptosPermanentes.observacion(fijo))
+                    .build());
         }
 
         return devengos;

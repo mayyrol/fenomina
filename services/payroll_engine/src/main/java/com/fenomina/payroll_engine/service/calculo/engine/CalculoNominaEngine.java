@@ -43,6 +43,7 @@ public class CalculoNominaEngine {
     private final NominaCabeceraRepository nominaCabeceraRepository;
     private final ReporteNominaDetalleRepository reporteNominaDetalleRepository;
     private final NovedadRepository novedadRepository;
+    private final com.fenomina.payroll_engine.service.permanente.PermanentesResolver permanentesResolver;
     
 
     @Transactional
@@ -133,8 +134,8 @@ public class CalculoNominaEngine {
             );
         }
 
-        List<ContratoConceptoDTO> conceptosFijos = masterDataClient
-                .findConceptosFijosByEmpleado(empleadoId);
+        List<ContratoConceptoDTO> conceptosFijos =
+                permanentesResolver.resolver(proceso, empleadoId, conceptosPorId);
 
         // --- b. IBC histórico del periodo anterior ---
         NominaCabecera ultimaCabecera = nominaCabeceraRepository
@@ -335,6 +336,7 @@ public class CalculoNominaEngine {
                             .fkCabecNominaId(cabecNominaId)
                             .fkConcepNominaId(d.getConcepNominaId())
                             .fkNovedadId(d.getNovedadId())
+                            .fkContratoConceptId(d.getContratoConceptId())
                             .cantidadConcept(cantidad)
                             .baseCalculoConcept(d.getBaseCalculo())
                             .valorResultConcept(d.getValorResultado())
@@ -357,6 +359,7 @@ public class CalculoNominaEngine {
                             .fkCabecNominaId(cabecNominaId)
                             .fkConcepNominaId(concepto != null ? concepto.concepNominaId() : null)
                             .fkNovedadId(d.getNovedadId())
+                            .fkContratoConceptId(d.getContratoConceptId())
                             .cantidadConcept(d.getCantidad())
                             .baseCalculoConcept(d.getBaseCalculo())
                             .valorResultConcept(d.getValorResultado())

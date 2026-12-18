@@ -4,6 +4,8 @@ import com.fenomina.payroll_engine.domain.vo.ContextoLiquidacion;
 import com.fenomina.payroll_engine.domain.vo.DeduccionCalculada;
 import com.fenomina.payroll_engine.domain.vo.IBCCalculado;
 import org.springframework.stereotype.Component;
+import com.fenomina.payroll_engine.client.dto.ContratoConceptoDTO;
+import com.fenomina.payroll_engine.domain.vo.ConceptosPermanentes;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -115,6 +117,7 @@ public class DeduccionesCalculator {
 
         // --- Retención en la fuente ---
         deducciones.addAll(calcularDeduccionesNovedades(ctx));
+        deducciones.addAll(calcularRetencionPermanente(ctx));
 
         return deducciones;
     }
@@ -239,6 +242,27 @@ public class DeduccionesCalculator {
                 }
                 default -> { }
             }
+        }
+
+        return deducciones;
+    }
+
+    private List<DeduccionCalculada> calcularRetencionPermanente(ContextoLiquidacion ctx) {
+        List<DeduccionCalculada> deducciones = new ArrayList<>();
+
+        for (ContratoConceptoDTO c : ctx.getConceptosFijos()) {
+            if (!ConceptosPermanentes.RETENCION_FUENTE.equals(c.nombreConcepto())) continue;
+            if (c.valorFijo() == null || c.valorFijo().compareTo(BigDecimal.ZERO) <= 0) continue;
+
+            deducciones.add(DeduccionCalculada.builder()
+                    .nombreConcepto("Retención en la fuente")
+                    .baseCalculo(c.valorFijo())
+                    .porcentaje(null)
+                    .valorResultado(c.valorFijo())
+                    .esAporteLicenciaNoRemunerada(false)
+                    .contratoConceptId(c.contratoConceptId())
+                    .observacion(ConceptosPermanentes.observacion(c))
+                    .build());
         }
 
         return deducciones;

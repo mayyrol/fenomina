@@ -95,18 +95,8 @@ public class DesprendibleController {
                         // Calcular exceso no salarial real
                         List<ReporteNominaDetalle> detallesEmpleado = detalles;
 
-                        // Obtener conceptos fijos no salariales del empleado
-                        List<com.fenomina.payroll_engine.client.dto.ContratoConceptoDTO> conceptosFijos =
-                                masterDataClient.findConceptosFijosByEmpleado(empleado.empleadoId());
-
-                        BigDecimal totalNoSalarialFijos = conceptosFijos.stream()
-                                .filter(c -> Boolean.FALSE.equals(c.esSalario()) && c.valorFijo() != null)
-                                .filter(c -> !"Bonificaciones ocasionales o por mera liberalidad"
-                                        .equals(c.nombreConcepto()))
-                                .map(com.fenomina.payroll_engine.client.dto.ContratoConceptoDTO::valorFijo)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-                        // Obtener novedades no salariales del período desde el reporte
+                        // Los permanentes (21 y 23) ya vienen en el detalle de la nómina,
+                        // por eso el no salarial se toma completo del detalle.
                         BigDecimal totalNoSalarialNovedades = detallesEmpleado.stream()
                                 .filter(d -> {
                                     ConceptoNominaDTO c = conceptosPorId.get(d.getFkConcepNominaId());
@@ -129,8 +119,21 @@ public class DesprendibleController {
                                         ? d.getValorResultConcept() : BigDecimal.ZERO)
                                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                        BigDecimal totalNoSalarial = totalNoSalarialFijos.add(totalNoSalarialNovedades);
-                        BigDecimal totalSalarial = empleado.salarioBascMensual();
+                        BigDecimal totalNoSalarial = totalNoSalarialNovedades;
+
+                        BigDecimal otrosPagosSalariales = detallesEmpleado.stream()
+                                .filter(d -> {
+                                    ConceptoNominaDTO c = conceptosPorId.get(d.getFkConcepNominaId());
+                                    return c != null
+                                            && com.fenomina.payroll_engine.domain.vo.ConceptosPermanentes
+                                            .OTROS_PAGOS_SALARIO.equals(c.nombreConcepNomina());
+                                })
+                                .map(d -> d.getValorResultConcept() != null
+                                        ? d.getValorResultConcept() : BigDecimal.ZERO)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                        BigDecimal totalSalarial = empleado.salarioBascMensual()
+                                .add(otrosPagosSalariales);
                         BigDecimal totalRemuneracion = totalSalarial.add(totalNoSalarial);
 
                         if (totalSalarial.compareTo(BigDecimal.ZERO) > 0
@@ -142,7 +145,6 @@ public class DesprendibleController {
 
                             log.debug("=== DEBUG TOPE 40% empleado {} ===", empleado.empleadoId());
                             log.debug("totalSalarial: {}", totalSalarial);
-                            log.debug("totalNoSalarialFijos: {}", totalNoSalarialFijos);
                             log.debug("totalNoSalarialNovedades: {}", totalNoSalarialNovedades);
                             log.debug("totalNoSalarial: {}", totalNoSalarial);
                             log.debug("totalRemuneracion: {}", totalRemuneracion);

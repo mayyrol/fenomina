@@ -59,6 +59,7 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
     private final CabeceraLiquiPrestacionRepository cabeceraLiquiPrestacionRepository;
     private final DetalleLiquiPrestacionRepository detalleLiquiPrestacionRepository;
 
+    private final com.fenomina.payroll_engine.service.permanente.PermanentesResolver permanentesResolver;
 
     @Override
     @Transactional
@@ -335,7 +336,7 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
                     .toList();
 
             String advertencia = verificarExcesoNoSalarial(
-                    empleado, novedadesEmpleado, conceptosPorId);
+                    proceso, empleado, novedadesEmpleado, conceptosPorId);
             if (advertencia != null) {
                 advertencias.add(advertencia);
             }
@@ -345,12 +346,13 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
     }
 
     private String verificarExcesoNoSalarial(
+            ProcesoLiquidacion proceso,
             EmpleadoDTO empleado,
             List<Novedad> novedades,
             Map<Long, ConceptoNominaDTO> conceptosPorId
     ) {
-        List<ContratoConceptoDTO> conceptosFijos = masterDataClient
-                .findConceptosFijosByEmpleado(empleado.empleadoId());
+        List<ContratoConceptoDTO> permanentes =
+                permanentesResolver.resolver(proceso, empleado.empleadoId(), conceptosPorId);
 
         BigDecimal totalNoSalarialNovedades = novedades.stream()
                 .filter(n -> n.getValorRefNovedad() != null)
@@ -364,14 +366,20 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
                 .map(Novedad::getValorRefNovedad)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal totalNoSalarialFijos = conceptosFijos.stream()
+        BigDecimal totalNoSalarialFijos = permanentes.stream()
+                .filter(c -> "DEVENGO".equals(c.categoriaConcepto()))
                 .filter(c -> Boolean.FALSE.equals(c.esSalario()) && c.valorFijo() != null)
+                .map(ContratoConceptoDTO::valorFijo)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal totalSalarialFijos = permanentes.stream()
+                .filter(c -> Boolean.TRUE.equals(c.esSalario()) && c.valorFijo() != null)
                 .map(ContratoConceptoDTO::valorFijo)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalNoSalarial = totalNoSalarialNovedades.add(totalNoSalarialFijos);
         BigDecimal exceso = novedadValidator.calcularExcesoNoSalarial(
-                totalNoSalarial, empleado.salarioBascMensual());
+                totalNoSalarial, empleado.salarioBascMensual().add(totalSalarialFijos));
 
         if (exceso.compareTo(BigDecimal.ZERO) > 0) {
             return String.format(

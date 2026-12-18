@@ -319,6 +319,7 @@ public class IBCCalculator {
                 .add(totalSalarialNovedades);
 
         BigDecimal totalNoSalarialFijos = ctx.getConceptosFijos().stream()
+                .filter(c -> "DEVENGO".equals(c.categoriaConcepto()))
                 .filter(c -> Boolean.FALSE.equals(c.esSalario()) && c.valorFijo() != null)
                 .filter(c -> !CONCEPTOS_EXCLUIDOS_TOPE_40.contains(c.nombreConcepto()))
                 .map(ContratoConceptoDTO::valorFijo)
