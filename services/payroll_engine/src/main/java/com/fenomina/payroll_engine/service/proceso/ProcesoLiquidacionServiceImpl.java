@@ -127,6 +127,14 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
     @Transactional
     public ResultadoCambioEstado cambiarEstado(
             Long procesoId, EstadoProceso nuevoEstado, Long usuarioId) {
+        return cambiarEstado(procesoId, nuevoEstado, usuarioId, null);
+    }
+
+    @Override
+    @Transactional
+    public ResultadoCambioEstado cambiarEstado(
+            Long procesoId, EstadoProceso nuevoEstado, Long usuarioId,
+            List<Long> empleadosSeleccionados) {
 
         ProcesoLiquidacion proceso = findById(procesoId);
         estadoValidator.validarTransicion(proceso.getEstadoProcNomina(), nuevoEstado);
@@ -156,7 +164,7 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
 
         List<String> advertencias = new ArrayList<>();
         if (nuevoEstado == EstadoProceso.CERRADO) {
-            advertencias = validarCierre(proceso);
+            advertencias = validarCierre(proceso, empleadosSeleccionados);
         }
 
         proceso.setEstadoProcNomina(nuevoEstado);
@@ -308,7 +316,8 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
 
     // --- Validaciones internas ---
 
-    private List<String> validarCierre(ProcesoLiquidacion proceso) {
+    private List<String> validarCierre(
+            ProcesoLiquidacion proceso, List<Long> empleadosSeleccionados) {
         List<String> advertencias = new ArrayList<>();
 
         List<EmpleadoDTO> empleados = masterDataClient
@@ -331,6 +340,10 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
                 ));
 
         for (EmpleadoDTO empleado : empleados) {
+            if (empleadosSeleccionados != null && !empleadosSeleccionados.isEmpty()
+                    && !empleadosSeleccionados.contains(empleado.empleadoId())) {
+                continue;
+            }
             List<Novedad> novedadesEmpleado = novedadesProceso.stream()
                     .filter(n -> n.getFkEmpleadoId().equals(empleado.empleadoId()))
                     .toList();

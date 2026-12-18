@@ -6,5 +6,6 @@ import java.util.Map;
 
 public record CambiarEstadoProcesoRequestDTO(
         @NotNull String nuevoEstado,
-        Map<Long, Integer>diasLaborados
+        Map<Long, Integer> diasLaborados,
+        java.util.List<Long> empleadosSeleccionados
 ) {}

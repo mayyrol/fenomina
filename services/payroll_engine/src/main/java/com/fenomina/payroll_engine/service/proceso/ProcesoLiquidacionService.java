@@ -21,6 +21,9 @@ public interface ProcesoLiquidacionService {
 
     ResultadoCambioEstado cambiarEstado(Long procesoId, EstadoProceso nuevoEstado, Long usuarioId);
 
+    ResultadoCambioEstado cambiarEstado(Long procesoId, EstadoProceso nuevoEstado, Long usuarioId,
+                                        java.util.List<Long> empleadosSeleccionados);
+
     ProcesoLiquidacion findById(Long procesoId);
 
     List<ProcesoLiquidacion> findByEmpresa(Long empresaId);
