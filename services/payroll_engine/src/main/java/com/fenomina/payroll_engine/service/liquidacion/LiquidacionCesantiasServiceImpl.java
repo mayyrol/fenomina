@@ -284,12 +284,9 @@ public class LiquidacionCesantiasServiceImpl implements LiquidacionCesantiasServ
         BigDecimal totalDevengadoAcumulado = BigDecimal.ZERO;
         BigDecimal totalAuxAcumuladoSinNovedades = BigDecimal.ZERO;
         BigDecimal totalAuxAcumuladoConNovedades = BigDecimal.ZERO;
-        java.util.Set<Integer> todosMesesConNomina = new java.util.HashSet<>();
 
         for (NominaCabecera nc : nominasAnio) {
             int mes = nc.getPeriodoCotiNomina();
-
-            todosMesesConNomina.add(mes);
 
             List<com.fenomina.payroll_engine.entity.ReporteNominaDetalle> detalles =
                     reporteNominaDetalleRepository.findByFkCabecNominaId(nc.getCabecNominaId());
@@ -404,15 +401,15 @@ public class LiquidacionCesantiasServiceImpl implements LiquidacionCesantiasServ
                 .multiply(BigDecimal.valueOf(30))
                 .setScale(ESCALA, RoundingMode.HALF_UP);
 
-        int totalMeses = todosMesesConNomina.isEmpty() ? 1 : todosMesesConNomina.size();
-
         BigDecimal promedioAuxSinNovedades = totalAuxAcumuladoSinNovedades
                 .divide(BigDecimal.valueOf(diasLiquidados), 10, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(30))
                 .setScale(ESCALA, RoundingMode.HALF_UP);
 
         BigDecimal promedioAuxConNovedades = totalAuxAcumuladoConNovedades
-                .divide(BigDecimal.valueOf(totalMeses), ESCALA, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(diasLiquidados), 10, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.valueOf(30))
+                .setScale(ESCALA, RoundingMode.HALF_UP);
 
         BigDecimal promedioMensualAux = promedioAuxSinNovedades.add(promedioAuxConNovedades);
 
