@@ -22,6 +22,7 @@ public class EstadoProcesoValidator {
                             EstadoProceso.ANULADO
                     ),
                     EstadoProceso.PENDIENTE_PAGO, List.of(
+                            EstadoProceso.BORRADOR,
                             EstadoProceso.PAGADO,
                             EstadoProceso.ANULADO
                     ),

@@ -16,6 +16,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import com.fenomina.payroll_engine.dto.response.DesprendibleResponseDTO;
+import com.fenomina.payroll_engine.service.nomina.PreviewNominaService;
+import com.fenomina.payroll_engine.exception.ProcesoYaCerradoException;
 
 import java.util.List;
 import java.util.Map;
@@ -29,6 +32,7 @@ public class LiquidacionNominaController {
     private final CalculoNominaEngine calculoNominaEngine;
     private final ProcesoLiquidacionService procesoService;
     private final MasterDataClientWrapper masterDataClient;
+    private final PreviewNominaService previewNominaService;
 
     @PostMapping("/nomina/{procesoId}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'RRHH')")
@@ -41,6 +45,65 @@ public class LiquidacionNominaController {
 
         ProcesoLiquidacion proceso = procesoService.findById(procesoId);
 
+        // Antes de calcular: el motor y el cambio de estado son transacciones separadas
+        if (proceso.getEstadoProcNomina() != EstadoProceso.CERRADO) {
+            throw new ProcesoYaCerradoException(String.format(
+                    "Solo se puede liquidar un proceso en estado CERRADO. Estado actual: %s",
+                    proceso.getEstadoProcNomina()));
+        }
+
+        validarSolicitud(proceso, request);
+
+        calculoNominaEngine.liquidar(
+                proceso,
+                request.empleadosSeleccionados(),
+                request.diasLaborados()
+        );
+
+        procesoService.cambiarEstado(
+                procesoId,
+                EstadoProceso.PENDIENTE_PAGO,
+                usuarioId
+        );
+
+        return ResponseEntity.ok(Map.of(
+                "mensaje", "Nómina liquidada exitosamente",
+                "estado", EstadoProceso.PENDIENTE_PAGO.name()
+        ));
+    }
+
+    // Devuelve los desprendibles tal como quedarian, sin guardar nada ni cambiar el estado
+    @PostMapping("/nomina/{procesoId}/preview")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'RRHH')")
+    public ResponseEntity<List<DesprendibleResponseDTO>> previsualizarNomina(
+            @PathVariable("procesoId") Long procesoId,
+            @Valid @RequestBody LiquidarNominaRequestDTO request
+    ) {
+        validarSolicitud(procesoService.findById(procesoId), request);
+
+        return ResponseEntity.ok(previewNominaService.previsualizar(
+                procesoId,
+                request.empleadosSeleccionados(),
+                request.diasLaborados()
+        ));
+    }
+
+    private void validarSolicitud(
+            ProcesoLiquidacion proceso,
+            LiquidarNominaRequestDTO request
+    ) {
+        if (request.empleadosSeleccionados().isEmpty()) {
+            throw new ValidacionNominaException(
+                    "empleadosSeleccionados", "Debe incluir al menos un empleado");
+        }
+
+        for (Long empId : request.empleadosSeleccionados()) {
+            if (request.diasLaborados().get(empId) == null) {
+                throw new ValidacionNominaException("diasLaborados", String.format(
+                        "El empleado ID %d no tiene días laborados registrados. " +
+                                "Abre los desprendibles del proceso y revísalos", empId));
+            }
+        }
         // Validación 3: fecha de ingreso del empleado no puede ser
         // posterior a la fecha fin del periodo
         List<EmpleadoDTO> empleadosActivos = masterDataClient
@@ -108,22 +171,5 @@ public class LiquidacionNominaController {
                 );
             }
         }
-
-        calculoNominaEngine.liquidar(
-                proceso,
-                request.empleadosSeleccionados(),
-                request.diasLaborados()
-        );
-
-        procesoService.cambiarEstado(
-                procesoId,
-                EstadoProceso.PENDIENTE_PAGO,
-                usuarioId
-        );
-
-        return ResponseEntity.ok(Map.of(
-                "mensaje", "Nómina liquidada exitosamente",
-                "estado", EstadoProceso.PENDIENTE_PAGO.name()
-        ));
     }
 }
