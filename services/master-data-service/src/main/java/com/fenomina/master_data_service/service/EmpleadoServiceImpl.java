@@ -159,36 +159,47 @@ public class EmpleadoServiceImpl implements EmpleadoService {
         // Actualizar campos
         empleadoMapper.updateEntityFromDTO(request, empleado);
 //
-        // Si cambió el salario, recalcular salario integral y auxilio transporte
-        if (request.salarioBascMensual() != null &&
-                salarioAnterior.compareTo(request.salarioBascMensual()) != 0) {
+        // Salario integral: se aplica siempre que venga en la petición, no solo si cambia el salario
+        boolean salarioCambio = request.salarioBascMensual() != null
+                && salarioAnterior.compareTo(request.salarioBascMensual()) != 0;
+        boolean eraIntegral = Boolean.TRUE.equals(empleado.getEsSalarioIntegral());
+        boolean esIntegral = request.esSalarioIntegral() != null
+                ? Boolean.TRUE.equals(request.esSalarioIntegral())
+                : eraIntegral;
 
+        // El mínimo de 13 SMMLV se valida al pasar a integral o al cambiar el salario,
+        // no en cada edición (el SMMLV sube cada año)
+        if (esIntegral && (!eraIntegral || salarioCambio)) {
+            BigDecimal salarioEfectivo = request.salarioBascMensual() != null
+                    ? request.salarioBascMensual() : salarioAnterior;
+            BigDecimal smmlv = salarioCalculator.obtenerSMMLVVigente(LocalDate.now());
+            BigDecimal tope = smmlv.multiply(BigDecimal.valueOf(13));
+            if (salarioEfectivo.compareTo(tope) < 0) {
+                throw new IllegalArgumentException(
+                        String.format(
+                                "El salario integral debe ser igual o superior a 13 SMMLV ($%s). " +
+                                        "El salario ingresado ($%s) no cumple el requisito mínimo legal.",
+                                tope.setScale(0, RoundingMode.HALF_UP),
+                                salarioEfectivo.setScale(0, RoundingMode.HALF_UP)
+                        )
+                );
+            }
+        }
+
+        if (request.esSalarioIntegral() != null) {
+            empleado.setEsSalarioIntegral(esIntegral);
+        }
+
+        if (salarioCambio) {
             log.info("Salario modificado de {} a {} para empleado ID: {}",
                     salarioAnterior, request.salarioBascMensual(), id);
-
-            if (request.esSalarioIntegral() != null) {
-                boolean esSalarioIntegral = Boolean.TRUE.equals(request.esSalarioIntegral());
-                if (esSalarioIntegral) {
-                    BigDecimal smmlv = salarioCalculator.obtenerSMMLVVigente(LocalDate.now());
-                    BigDecimal tope = smmlv.multiply(BigDecimal.valueOf(13));
-                    if (request.salarioBascMensual().compareTo(tope) < 0) {
-                        throw new IllegalArgumentException(
-                                String.format(
-                                        "El salario integral debe ser igual o superior a 13 SMMLV ($%s). " +
-                                                "El salario ingresado ($%s) no cumple el requisito mínimo legal.",
-                                        tope.setScale(0, RoundingMode.HALF_UP),
-                                        request.salarioBascMensual().setScale(0, RoundingMode.HALF_UP)
-                                )
-                        );
-                    }
-                }
-                empleado.setEsSalarioIntegral(esSalarioIntegral);
-            }
-
             crearHistorialSalario(empleado, salarioAnterior, request.salarioBascMensual());
         }
 
-        if (request.tieneAuxTransporte() != null) {
+        if (esIntegral) {
+            // El salario integral no recibe auxilio de transporte
+            empleado.setTieneAuxTransporte(false);
+        } else if (request.tieneAuxTransporte() != null) {
             empleado.setTieneAuxTransporte(request.tieneAuxTransporte());
         }
 

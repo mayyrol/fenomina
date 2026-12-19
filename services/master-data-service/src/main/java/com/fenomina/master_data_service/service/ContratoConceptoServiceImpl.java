@@ -13,6 +13,7 @@ import com.fenomina.master_data_service.mappers.ContratoConceptoMapper;
 import com.fenomina.master_data_service.repository.ConceptoNominaRepository;
 import com.fenomina.master_data_service.repository.ContratoConceptoRepository;
 import com.fenomina.master_data_service.repository.EmpleadoRepository;
+import com.fenomina.master_data_service.util.ConceptosContrato;
 import com.fenomina.master_data_service.util.ValidationMessages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -51,6 +53,14 @@ public class ContratoConceptoServiceImpl implements ContratoConceptoService {
                     log.warn("Concepto de nómina no encontrado con ID: {}", request.conceptoNominaId());
                     return new ConceptoNominaNotFoundException(ValidationMessages.CONCEPTO_NOT_FOUND);
                 });
+
+        // 2.1 Solo conceptos permanentes vigentes y con valor
+        validarConceptoPermitido(concepto);
+        if (request.valorFijo() == null
+                || request.valorFijo().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(
+                    ValidationMessages.CONTRATO_CONCEPTO_VALOR_REQUIRED);
+        }
 
         // 3. Validar que el empleado no tenga ya asignado ese concepto
         if (contratoConceptoRepository.existsByEmpleadoAndConcepto(
@@ -145,6 +155,13 @@ public class ContratoConceptoServiceImpl implements ContratoConceptoService {
                             ValidationMessages.CONTRATO_CONCEPTO_NOT_FOUND);
                 });
 
+        boolean cambiaConcepto = !contratoConcepto.getConceptoNomina().getConcepNominaId()
+                .equals(request.conceptoNominaId());
+        if (!cambiaConcepto) {
+            // Los conceptos legados (16, 18, 20) no se pueden modificar
+            validarConceptoPermitido(contratoConcepto.getConceptoNomina());
+        }
+
         // Si cambió el concepto, validar que no exista ya ese concepto para el empleado
         if (!contratoConcepto.getConceptoNomina().getConcepNominaId()
                 .equals(request.conceptoNominaId())) {
@@ -159,6 +176,7 @@ public class ContratoConceptoServiceImpl implements ContratoConceptoService {
                     .findById(request.conceptoNominaId())
                     .orElseThrow(() -> new ConceptoNominaNotFoundException(
                             ValidationMessages.CONCEPTO_NOT_FOUND));
+            validarConceptoPermitido(nuevoConcepto);
             contratoConcepto.setConceptoNomina(nuevoConcepto);
         }
 
@@ -170,5 +188,12 @@ public class ContratoConceptoServiceImpl implements ContratoConceptoService {
         log.info("Contrato concepto actualizado exitosamente: {}", actualizado.getContratoConceptId());
 
         return contratoConceptoMapper.toResponseDTO(actualizado);
+    }
+
+    private void validarConceptoPermitido(ConceptoNomina concepto) {
+        if (!ConceptosContrato.PERMITIDOS.contains(concepto.getNombreConcepNomina())) {
+            throw new IllegalArgumentException(
+                    ValidationMessages.CONTRATO_CONCEPTO_NO_PERMITIDO);
+        }
     }
 }

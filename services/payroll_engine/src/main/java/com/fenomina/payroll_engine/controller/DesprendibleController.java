@@ -95,18 +95,8 @@ public class DesprendibleController {
                         // Calcular exceso no salarial real
                         List<ReporteNominaDetalle> detallesEmpleado = detalles;
 
-                        // Obtener conceptos fijos no salariales del empleado
-                        List<com.fenomina.payroll_engine.client.dto.ContratoConceptoDTO> conceptosFijos =
-                                masterDataClient.findConceptosFijosByEmpleado(empleado.empleadoId());
-
-                        BigDecimal totalNoSalarialFijos = conceptosFijos.stream()
-                                .filter(c -> Boolean.FALSE.equals(c.esSalario()) && c.valorFijo() != null)
-                                .filter(c -> !"Bonificaciones ocasionales o por mera liberalidad"
-                                        .equals(c.nombreConcepto()))
-                                .map(com.fenomina.payroll_engine.client.dto.ContratoConceptoDTO::valorFijo)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-                        // Obtener novedades no salariales del período desde el reporte
+                        // Los permanentes (21 y 23) ya vienen en el detalle de la nómina,
+                        // por eso el no salarial se toma completo del detalle.
                         BigDecimal totalNoSalarialNovedades = detallesEmpleado.stream()
                                 .filter(d -> {
                                     ConceptoNominaDTO c = conceptosPorId.get(d.getFkConcepNominaId());
@@ -129,8 +119,21 @@ public class DesprendibleController {
                                         ? d.getValorResultConcept() : BigDecimal.ZERO)
                                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                        BigDecimal totalNoSalarial = totalNoSalarialFijos.add(totalNoSalarialNovedades);
-                        BigDecimal totalSalarial = empleado.salarioBascMensual();
+                        BigDecimal totalNoSalarial = totalNoSalarialNovedades;
+
+                        BigDecimal otrosPagosSalariales = detallesEmpleado.stream()
+                                .filter(d -> {
+                                    ConceptoNominaDTO c = conceptosPorId.get(d.getFkConcepNominaId());
+                                    return c != null
+                                            && com.fenomina.payroll_engine.domain.vo.ConceptosPermanentes
+                                            .OTROS_PAGOS_SALARIO.equals(c.nombreConcepNomina());
+                                })
+                                .map(d -> d.getValorResultConcept() != null
+                                        ? d.getValorResultConcept() : BigDecimal.ZERO)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                        BigDecimal totalSalarial = empleado.salarioBascMensual()
+                                .add(otrosPagosSalariales);
                         BigDecimal totalRemuneracion = totalSalarial.add(totalNoSalarial);
 
                         if (totalSalarial.compareTo(BigDecimal.ZERO) > 0
@@ -142,7 +145,6 @@ public class DesprendibleController {
 
                             log.debug("=== DEBUG TOPE 40% empleado {} ===", empleado.empleadoId());
                             log.debug("totalSalarial: {}", totalSalarial);
-                            log.debug("totalNoSalarialFijos: {}", totalNoSalarialFijos);
                             log.debug("totalNoSalarialNovedades: {}", totalNoSalarialNovedades);
                             log.debug("totalNoSalarial: {}", totalNoSalarial);
                             log.debug("totalRemuneracion: {}", totalRemuneracion);
@@ -407,6 +409,79 @@ public class DesprendibleController {
                 "fechaFin", fechaFin.toString()
         ));
     }
+
+    // Conceptos que no se listan: el salario y el auxilio van aparte; los demás no son base
+    private static final java.util.Set<String> NO_BASE_CESANTIAS = java.util.Set.of(
+            "Salario días trabajados",
+            "Auxilio de transporte",
+            "Beneficios o extralegales no salariales",
+            "Otro concepto a devenir no salarial",
+            "Otros pagos que no constituyen salario permanente",
+            "Bonificaciones ocasionales o por mera liberalidad");
+
+    private static final java.util.Set<Long> IDS_DIAS_BASE =
+            java.util.Set.of(1L, 2L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L, 13L, 14L);
+
+    // Solo visualización: no calcula ni guarda ninguna liquidación
+    @GetMapping("/cesantias/preview/{empresaId}/empleado/{empleadoId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'RRHH')")
+    public ResponseEntity<Map<String, Object>> getPreviewCesantiasEmpleado(
+            @PathVariable("empresaId") Long empresaId,
+            @PathVariable("empleadoId") Long empleadoId,
+            @RequestParam("anio") Integer anio
+    ) {
+        log.debug("Preview cesantías - empresa: {}, empleado: {}, anio: {}", empresaId, empleadoId, anio);
+
+        // Nóminas pagadas del año, igual que la liquidación
+        List<NominaCabecera> cabeceras = nominaCabeceraRepository.findNominasDelSemestre(
+                empleadoId, empresaId, LocalDate.of(anio, 1, 1), LocalDate.of(anio, 12, 31));
+
+        Map<Long, ConceptoNominaDTO> conceptosPorId = masterDataClient.findAllConceptosNomina()
+                .stream()
+                .collect(Collectors.toMap(ConceptoNominaDTO::concepNominaId, c -> c));
+
+        int diasLaborados = 0;
+        int diasLnr = 0;
+        List<Map<String, Object>> conceptos = new java.util.ArrayList<>();
+
+        for (NominaCabecera cabecera : cabeceras) {
+            for (ReporteNominaDetalle d : reporteNominaDetalleRepository
+                    .findByFkCabecNominaId(cabecera.getCabecNominaId())) {
+
+                Long conceptoId = d.getFkConcepNominaId();
+                if (conceptoId == null) continue;
+
+                int cantidad = d.getCantidadConcept() != null ? d.getCantidadConcept().intValue() : 0;
+                if (IDS_DIAS_BASE.contains(conceptoId)) diasLaborados += cantidad;
+                if (conceptoId == 15L) diasLnr += cantidad;
+
+                ConceptoNominaDTO concepto = conceptosPorId.get(conceptoId);
+                if (concepto == null
+                        || !"DEVENGO".equals(concepto.categoriaConcNomina())
+                        || NO_BASE_CESANTIAS.contains(concepto.nombreConcepNomina())) {
+                    continue;
+                }
+
+                conceptos.add(Map.of(
+                        "nombreConcepto", concepto.nombreConcepNomina(),
+                        "valorResultado", d.getValorResultConcept() != null
+                                ? d.getValorResultConcept() : BigDecimal.ZERO,
+                        "cantidad", d.getCantidadConcept() != null
+                                ? d.getCantidadConcept() : BigDecimal.ZERO,
+                        "periodo", cabecera.getPeriodoCotiNomina(),
+                        "anio", cabecera.getAnioCabecNomina()
+                ));
+            }
+        }
+
+        int diasParaFormula = Math.max(0, Math.min(diasLaborados, 360) - diasLnr);
+
+        return ResponseEntity.ok(Map.of(
+                "diasParaFormula", diasParaFormula,
+                "novedades", conceptos
+        ));
+    }
+
 
     @GetMapping("/{procesoId}/preview-envio")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'RRHH')")

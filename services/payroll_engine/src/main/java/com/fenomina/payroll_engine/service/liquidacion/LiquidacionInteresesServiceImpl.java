@@ -2,24 +2,19 @@ package com.fenomina.payroll_engine.service.liquidacion;
 
 import com.fenomina.payroll_engine.entity.CabeceraLiquiPrestacion;
 import com.fenomina.payroll_engine.entity.DetalleLiquiPrestacion;
-import com.fenomina.payroll_engine.entity.NominaCabecera;
 import com.fenomina.payroll_engine.entity.ProcesoLiquidacion;
-import com.fenomina.payroll_engine.enums.EstadoProceso;
 import com.fenomina.payroll_engine.exception.CalculoNominaException;
 import com.fenomina.payroll_engine.client.MasterDataClientWrapper;
 import com.fenomina.payroll_engine.client.dto.ConceptoNominaDTO;
 import com.fenomina.payroll_engine.client.dto.EmpleadoDTO;
 import com.fenomina.payroll_engine.repository.CabeceraLiquiPrestacionRepository;
 import com.fenomina.payroll_engine.repository.DetalleLiquiPrestacionRepository;
-import com.fenomina.payroll_engine.repository.NominaCabeceraRepository;
-import com.fenomina.payroll_engine.repository.ReporteNominaDetalleRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -30,15 +25,11 @@ import java.util.stream.Collectors;
 @Slf4j
 public class LiquidacionInteresesServiceImpl implements LiquidacionInteresesService {
 
-    private static final int ESCALA = 2;
     private static final int DIAS_ANIO = 360;
-    private static final BigDecimal TASA_INTERESES = new BigDecimal("0.12");
 
     private final MasterDataClientWrapper masterDataClient;
     private final CabeceraLiquiPrestacionRepository cabeceraLiquiPrestacionRepository;
     private final DetalleLiquiPrestacionRepository detalleLiquiPrestacionRepository;
-    private final NominaCabeceraRepository nominaCabeceraRepository;
-    private final ReporteNominaDetalleRepository reporteNominaDetalleRepository;
 
     @Override
     @Transactional
@@ -73,7 +64,6 @@ public class LiquidacionInteresesServiceImpl implements LiquidacionInteresesServ
                         empleadoId,
                         empleadosPorId,
                         cabecera,
-                        fechaInicio,
                         fechaFin,
                         conceptosPorNombre
                 );
@@ -95,7 +85,6 @@ public class LiquidacionInteresesServiceImpl implements LiquidacionInteresesServ
             Long empleadoId,
             Map<Long, EmpleadoDTO> empleadosPorId,
             CabeceraLiquiPrestacion cabecera,
-            LocalDate fechaInicioPeriodo,
             LocalDate fechaFinPeriodo,
             Map<String, ConceptoNominaDTO> conceptosPorNombre
     ) {
@@ -111,47 +100,20 @@ public class LiquidacionInteresesServiceImpl implements LiquidacionInteresesServ
             return;
         }
 
-        LocalDate fechaIngreso = empleado.fechaIngresoEmp();
-        LocalDate fechaInicioReal = fechaIngreso.isAfter(fechaInicioPeriodo)
-                ? fechaIngreso
-                : fechaInicioPeriodo;
-
-        // Nóminas pagadas del año
-        List<NominaCabecera> nominasAnio = nominaCabeceraRepository
-                .findByEmpleadoAndRangoPeriodo(
-                        empleadoId, proceso.getAnio(), 1, 12, EstadoProceso.PAGADO
-                );
-
-        // Días laborados reales
-        int diasLiquidados;
-        if (!nominasAnio.isEmpty()) {
-            diasLiquidados = nominasAnio.stream()
-                    .mapToInt(nc -> reporteNominaDetalleRepository
-                            .findByFkCabecNominaId(nc.getCabecNominaId())
-                            .stream()
-                            .filter(d -> d.getFkConcepNominaId() != null &&
-                                    d.getFkConcepNominaId().equals(1L))
-                            .mapToInt(d -> d.getCantidadConcept() != null
-                                    ? d.getCantidadConcept().intValue() : 0)
-                            .sum())
-                    .sum();
-            diasLiquidados = Math.min(diasLiquidados, DIAS_ANIO);
-        } else {
-            diasLiquidados = LiquidacionFechaUtils.calcularDias(fechaInicioReal, fechaFinPeriodo);
-            diasLiquidados = Math.min(diasLiquidados, DIAS_ANIO);
-        }
-
-        // Leer cesantías acumuladas del proceso de cesantías del mismo año
-        List<DetalleLiquiPrestacion> detallesCesantias = detalleLiquiPrestacionRepository
-                .findHistoricoByEmpleadoAndAnio(empleadoId, proceso.getAnio());
-
+        // Los intereses ya se calcularon al liquidar cesantías: aquí solo se toman,
+        // para que todas las pantallas y reportes muestren la misma cifra
         ConceptoNominaDTO conceptoCesantias = conceptosPorNombre.get("Cesantías");
 
-        BigDecimal cesantiasAcumuladas = detallesCesantias.stream()
+        List<DetalleLiquiPrestacion> detallesCesantias = detalleLiquiPrestacionRepository
+                .findHistoricoByEmpleadoAndAnio(empleadoId, proceso.getAnio())
+                .stream()
                 .filter(d -> conceptoCesantias != null &&
                         conceptoCesantias.concepNominaId().equals(d.getFkConcepNominaId()))
+                .filter(d -> d.getValorNetaPresta() != null && d.getValorIntCesantias() != null)
+                .toList();
+
+        BigDecimal cesantiasAcumuladas = detallesCesantias.stream()
                 .map(DetalleLiquiPrestacion::getValorNetaPresta)
-                .filter(v -> v != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         if (cesantiasAcumuladas.compareTo(BigDecimal.ZERO) == 0) {
@@ -159,11 +121,13 @@ public class LiquidacionInteresesServiceImpl implements LiquidacionInteresesServ
             return;
         }
 
-        // Fórmula: (cesantíasAcumuladas * diasLiquidados * 0.12) / 360
-        BigDecimal valorIntereses = cesantiasAcumuladas
-                .multiply(BigDecimal.valueOf(diasLiquidados))
-                .multiply(TASA_INTERESES)
-                .divide(BigDecimal.valueOf(DIAS_ANIO), ESCALA, RoundingMode.HALF_UP);
+        BigDecimal valorIntereses = detallesCesantias.stream()
+                .map(DetalleLiquiPrestacion::getValorIntCesantias)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        int diasLiquidados = Math.min(DIAS_ANIO, detallesCesantias.stream()
+                .mapToInt(d -> d.getDiasLiquidadosInt() != null ? d.getDiasLiquidadosInt() : 0)
+                .sum());
 
         ConceptoNominaDTO conceptoIntereses = conceptosPorNombre
                 .get("Intereses sobre las cesantías");
@@ -173,7 +137,7 @@ public class LiquidacionInteresesServiceImpl implements LiquidacionInteresesServ
                 .fkEmpleadoId(empleadoId)
                 .fkConcepNominaId(conceptoIntereses != null
                         ? conceptoIntereses.concepNominaId() : null)
-                .fechaInicioCorteEmp(fechaInicioReal)
+                .fechaInicioCorteEmp(detallesCesantias.get(0).getFechaInicioCorteEmp())
                 .fechaFinCorteEmp(fechaFinPeriodo)
                 .diasLiquidadosInt(diasLiquidados)
                 .baseLiquiTotal(cesantiasAcumuladas)

@@ -10,6 +10,7 @@ public record ContratoConceptoDTO(
         String categoriaConcepto,
         Boolean esSalario,
         Boolean esIbc,
-        BigDecimal valorFijo,
-        BigDecimal porcentaje
+        BigDecimal valorFijo,      // valor aplicado en el proceso
+        BigDecimal porcentaje,     // porcentaje aplicado (100 por defecto)
+        BigDecimal valorPerfil     // valor registrado en el perfil
 ) {}

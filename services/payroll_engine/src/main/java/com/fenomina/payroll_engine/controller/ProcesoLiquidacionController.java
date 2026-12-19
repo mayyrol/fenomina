@@ -115,7 +115,8 @@ public class ProcesoLiquidacionController {
         ResultadoCambioEstado resultado = procesoService.cambiarEstado(
                 id,
                 EstadoProceso.valueOf(request.nuevoEstado()),
-                usuarioId
+                usuarioId,
+                request.empleadosSeleccionados()
         );
 
         ProcesoLiquidacionResponseDTO response = mapper.toResponse(resultado.proceso());

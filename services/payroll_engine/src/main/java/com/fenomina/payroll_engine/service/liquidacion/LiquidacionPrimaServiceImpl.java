@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.fenomina.payroll_engine.domain.vo.ConceptosPermanentes;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -219,9 +220,15 @@ public class LiquidacionPrimaServiceImpl implements LiquidacionPrimaService {
         diasCalendarioVinculado = Math.min(diasCalendarioVinculado, DIAS_SEMESTRE);
 
         // Calcular base y aux promedio pasándole diasCalendarioVinculado
+        ConceptoNominaDTO conceptoOtrosPagos =
+                conceptosPorNombre.get(ConceptosPermanentes.OTROS_PAGOS_SALARIO);
+        Long idOtrosPagosSalario =
+                conceptoOtrosPagos != null ? conceptoOtrosPagos.concepNominaId() : null;
+
         BigDecimal[] resultado = calcularBaseYAux(
                 nominasSemestre, empleado, periodoInicio, periodoFin,
-                idsNoSalariales, auxTransporte, diasLiquidados, diasCalendarioVinculado);
+                idsNoSalariales, auxTransporte, diasLiquidados, diasCalendarioVinculado,
+                idOtrosPagosSalario);
         BigDecimal baseLiquidacion = resultado[0];
         BigDecimal auxPromedio = resultado[1];
         BigDecimal salarioPromedio = baseLiquidacion.subtract(auxPromedio);
@@ -264,7 +271,8 @@ public class LiquidacionPrimaServiceImpl implements LiquidacionPrimaService {
             java.util.Set<Long> idsNoSalariales,
             BigDecimal auxTransporteCompleto,
             int diasLiquidados,
-            int diasCalendarioVinculado
+            int diasCalendarioVinculado,
+            Long idOtrosPagosSalario
     ) {
         if (nominas.isEmpty()) {
             return new BigDecimal[]{
@@ -278,14 +286,11 @@ public class LiquidacionPrimaServiceImpl implements LiquidacionPrimaService {
         BigDecimal totalDevengadoAcumulado = BigDecimal.ZERO;
         BigDecimal totalAuxAcumuladoSinNovedades = BigDecimal.ZERO;
         BigDecimal totalAuxAcumuladoConNovedades = BigDecimal.ZERO;
-        java.util.Set<Integer> todosMesesConNomina = new java.util.HashSet<>();
 
         for (NominaCabecera nc : nominas) {
             int mes = nc.getPeriodoCotiNomina();
 
             if (mes < periodoInicio || mes > periodoFin) continue;
-
-            todosMesesConNomina.add(mes);
 
             List<com.fenomina.payroll_engine.entity.ReporteNominaDetalle> detalles =
                     reporteNominaDetalleRepository.findByFkCabecNominaId(nc.getCabecNominaId());
@@ -327,8 +332,17 @@ public class LiquidacionPrimaServiceImpl implements LiquidacionPrimaService {
                 BigDecimal factor = BigDecimal.valueOf(diasDelProceso)
                         .divide(BigDecimal.valueOf(30), 10, RoundingMode.HALF_UP);
 
+                BigDecimal otrosPagosSalariales = detalles.stream()
+                        .filter(d -> idOtrosPagosSalario != null
+                                && d.getFkConcepNominaId() != null
+                                && d.getFkConcepNominaId().equals(idOtrosPagosSalario))
+                        .map(d -> d.getValorResultConcept() != null
+                                ? d.getValorResultConcept() : BigDecimal.ZERO)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+
                 totalDevengadoAcumulado = totalDevengadoAcumulado
-                        .add(salarioHistoricoMes.multiply(factor));
+                        .add(salarioHistoricoMes.multiply(factor))
+                        .add(otrosPagosSalariales);
 
                 totalAuxAcumuladoSinNovedades = totalAuxAcumuladoSinNovedades
                         .add(auxCompleto.multiply(factor));
@@ -392,15 +406,15 @@ public class LiquidacionPrimaServiceImpl implements LiquidacionPrimaService {
                 .multiply(BigDecimal.valueOf(30))
                 .setScale(ESCALA, RoundingMode.HALF_UP);
 
-        int totalMeses = todosMesesConNomina.isEmpty() ? 1 : todosMesesConNomina.size();
-
         BigDecimal promedioAuxSinNovedades = totalAuxAcumuladoSinNovedades
                 .divide(BigDecimal.valueOf(diasLiquidados), 10, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(30))
                 .setScale(ESCALA, RoundingMode.HALF_UP);
 
         BigDecimal promedioAuxConNovedades = totalAuxAcumuladoConNovedades
-                .divide(BigDecimal.valueOf(totalMeses), ESCALA, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(diasLiquidados), 10, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.valueOf(30))
+                .setScale(ESCALA, RoundingMode.HALF_UP);
 
         BigDecimal promedioMensualAux = promedioAuxSinNovedades.add(promedioAuxConNovedades);
 
