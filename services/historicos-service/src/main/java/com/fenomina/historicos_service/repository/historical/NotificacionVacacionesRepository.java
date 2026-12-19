@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface NotificacionVacacionesRepository
@@ -39,6 +40,9 @@ public interface NotificacionVacacionesRepository
     );
 
     List<NotificacionVacaciones> findByFechaDisparoOrderByCreatedAtDesc(LocalDate fecha);
+
+    Optional<NotificacionVacaciones> findByFkEmpleadoIdAndProximaFechaVac(
+            Long fkEmpleadoId, LocalDate proximaFechaVac);
 
     @Query(value = """
     SELECT * FROM historical.notificaciones_vacaciones
