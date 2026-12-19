@@ -20,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.fenomina.payroll_engine.exception.ComentarioNoPermitidoException;
 import java.time.LocalDateTime;
+import com.fenomina.payroll_engine.entity.NominaCabecera;
+import com.fenomina.payroll_engine.exception.InvalidStateTransitionException;
 
 import java.util.ArrayList;
 import java.util.Map;
@@ -51,6 +53,7 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
     private final ProcesoLiquidacionRepository procesoRepository;
     private final NovedadRepository novedadRepository;
     private final NominaCabeceraRepository nominaCabeceraRepository;
+    private final ReporteNominaDetalleRepository reporteNominaDetalleRepository;
     private final EstadoProcesoValidator estadoValidator;
     private final MasterDataClientWrapper masterDataClient;
     private final ProcesoLiquidacionValidator procesoValidator;
@@ -138,6 +141,12 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
 
         ProcesoLiquidacion proceso = findById(procesoId);
         estadoValidator.validarTransicion(proceso.getEstadoProcNomina(), nuevoEstado);
+
+        // Reapertura para corregir: se descartan los resultados calculados
+        if (proceso.getEstadoProcNomina() == EstadoProceso.PENDIENTE_PAGO
+                && nuevoEstado == EstadoProceso.BORRADOR) {
+            descartarResultadosNomina(proceso);
+        }
 
         if (nuevoEstado == EstadoProceso.ANULADO &&
                 proceso.getTipoProceso() == TipoProceso.CESANTIAS_ANUAL) {
@@ -312,6 +321,28 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
         procesoRepository.delete(proceso);
 
         log.info("Proceso {} eliminado junto con todos sus registros asociados", procesoId);
+    }
+
+    // --- Reapertura de nómina ---
+
+    private void descartarResultadosNomina(ProcesoLiquidacion proceso) {
+        if (proceso.getTipoProceso() != TipoProceso.NOMINA_MENSUAL
+                && proceso.getTipoProceso() != TipoProceso.NOMINA_QUINCENAL) {
+            throw new InvalidStateTransitionException(
+                    "Solo las nóminas mensuales y quincenales pueden volver a BORRADOR " +
+                            "desde PENDIENTE_PAGO");
+        }
+
+        List<NominaCabecera> cabeceras = nominaCabeceraRepository
+                .findByFkProcesoLiquiId(proceso.getProcesoLiquiId());
+
+        cabeceras.forEach(cabecera -> reporteNominaDetalleRepository.deleteAll(
+                reporteNominaDetalleRepository
+                        .findByFkCabecNominaId(cabecera.getCabecNominaId())));
+        nominaCabeceraRepository.deleteAll(cabeceras);
+
+        log.info("Proceso {} reabierto: {} resultados descartados",
+                proceso.getProcesoLiquiId(), cabeceras.size());
     }
 
     // --- Validaciones internas ---
