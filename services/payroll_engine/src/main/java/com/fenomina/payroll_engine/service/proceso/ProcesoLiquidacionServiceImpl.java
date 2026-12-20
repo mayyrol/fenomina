@@ -204,12 +204,12 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
     public ProcesoLiquidacion comentar(Long procesoId, String comentario, Long usuarioId) {
         ProcesoLiquidacion proceso = findById(procesoId);
 
-        if (!ESTADOS_COMENTABLES.contains(proceso.getEstadoProcNomina())) {
+        if (!admiteComentario(proceso)) {
             throw new ComentarioNoPermitidoException(
-                    "Solo se puede comentar un proceso en estado PENDIENTE_PAGO o PAGADO. "
-                            + "Estado actual: " + proceso.getEstadoProcNomina());
+                    "Solo se puede comentar un proceso en estado PENDIENTE_PAGO o PAGADO, "
+                            + "o una nómina en estado CERRADO. Estado actual: "
+                            + proceso.getEstadoProcNomina());
         }
-
         proceso.setComentarioAuditoria(comentario.trim());
         proceso.setComentarioPor(usuarioId);
         proceso.setComentarioAt(LocalDateTime.now());
@@ -346,6 +346,16 @@ public class ProcesoLiquidacionServiceImpl implements ProcesoLiquidacionService 
     }
 
     // --- Validaciones internas ---
+
+    private boolean admiteComentario(ProcesoLiquidacion proceso) {
+        if (ESTADOS_COMENTABLES.contains(proceso.getEstadoProcNomina())) {
+            return true;
+        }
+        // En CERRADO solo las nóminas: es cuando se revisa la vista previa
+        return proceso.getEstadoProcNomina() == EstadoProceso.CERRADO
+                && (proceso.getTipoProceso() == TipoProceso.NOMINA_MENSUAL
+                || proceso.getTipoProceso() == TipoProceso.NOMINA_QUINCENAL);
+    }
 
     private List<String> validarCierre(
             ProcesoLiquidacion proceso, List<Long> empleadosSeleccionados) {

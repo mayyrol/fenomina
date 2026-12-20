@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.*;
 import com.fenomina.payroll_engine.dto.response.DesprendibleResponseDTO;
 import com.fenomina.payroll_engine.service.nomina.PreviewNominaService;
 import com.fenomina.payroll_engine.exception.ProcesoYaCerradoException;
+import com.fenomina.payroll_engine.dto.response.ProcesoEmpleadoResponseDTO;
+import com.fenomina.payroll_engine.service.proceso.ProcesoEmpleadoService;
+import java.util.HashMap;
 
 import java.util.List;
 import java.util.Map;
@@ -33,6 +36,7 @@ public class LiquidacionNominaController {
     private final ProcesoLiquidacionService procesoService;
     private final MasterDataClientWrapper masterDataClient;
     private final PreviewNominaService previewNominaService;
+    private final ProcesoEmpleadoService procesoEmpleadoService;
 
     @PostMapping("/nomina/{procesoId}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'RRHH')")
@@ -87,6 +91,39 @@ public class LiquidacionNominaController {
                 request.diasLaborados()
         ));
     }
+
+    @GetMapping("/nomina/{procesoId}/preview")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'RRHH', 'AUDITOR')")
+    public ResponseEntity<List<DesprendibleResponseDTO>> previsualizarNominaCerrada(
+            @PathVariable("procesoId") Long procesoId
+    ) {
+        ProcesoLiquidacion proceso = procesoService.findById(procesoId);
+
+        if (proceso.getEstadoProcNomina() != EstadoProceso.CERRADO) {
+            throw new ProcesoYaCerradoException(String.format(
+                    "Solo se puede consultar la vista previa de un proceso CERRADO. " +
+                            "Estado actual: %s", proceso.getEstadoProcNomina()));
+        }
+
+        List<ProcesoEmpleadoResponseDTO> guardados =
+                procesoEmpleadoService.consultar(procesoId);
+
+        List<Long> empleados = guardados.stream()
+                .map(ProcesoEmpleadoResponseDTO::empleadoId)
+                .toList();
+
+        Map<Long, Integer> diasLaborados = new HashMap<>();
+        guardados.stream()
+                .filter(e -> e.diasLaborados() != null)
+                .forEach(e -> diasLaborados.put(e.empleadoId(), e.diasLaborados()));
+
+        validarSolicitud(proceso,
+                new LiquidarNominaRequestDTO(empleados, diasLaborados));
+
+        return ResponseEntity.ok(previewNominaService.previsualizar(
+                procesoId, empleados, diasLaborados));
+    }
+
 
     private void validarSolicitud(
             ProcesoLiquidacion proceso,
