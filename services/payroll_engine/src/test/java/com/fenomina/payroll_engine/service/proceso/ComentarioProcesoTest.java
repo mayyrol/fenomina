@@ -141,8 +141,8 @@ class ComentarioProcesoTest {
     }
 
     @ParameterizedTest(name = "comentar en {0} devuelve conflicto")
-    @EnumSource(value = EstadoProceso.class, names = {"BORRADOR", "CERRADO", "ANULADO"})
-    @DisplayName("Comentar en BORRADOR, CERRADO y ANULADO lanza ComentarioNoPermitidoException")
+    @EnumSource(value = EstadoProceso.class, names = {"BORRADOR", "ANULADO"})
+    @DisplayName("Comentar en BORRADOR y ANULADO lanza ComentarioNoPermitidoException")
     void comentar_enEstadosNoPermitidos_lanzaExcepcion(EstadoProceso estado) {
         procesoExiste(proceso(estado, TipoProceso.NOMINA_MENSUAL));
 
@@ -151,6 +151,32 @@ class ComentarioProcesoTest {
 
         verify(procesoRepository, never()).save(any());
     }
+
+    @ParameterizedTest(name = "comentar {0} en CERRADO funciona")
+    @EnumSource(value = TipoProceso.class, names = {"NOMINA_MENSUAL", "NOMINA_QUINCENAL"})
+    @DisplayName("Comentar una nómina en CERRADO guarda el texto")
+    void comentar_nominaCerrada_guardaComentario(TipoProceso tipo) {
+        procesoExiste(proceso(EstadoProceso.CERRADO, tipo));
+        guardarDevuelveElMismo();
+
+        ProcesoLiquidacion r = service.comentar(PROCESO_ID, "ok", AUDITOR_ID);
+
+        assertEquals("ok", r.getComentarioAuditoria());
+    }
+
+    @ParameterizedTest(name = "comentar {0} en CERRADO devuelve conflicto")
+    @EnumSource(value = TipoProceso.class, mode = EnumSource.Mode.EXCLUDE,
+            names = {"NOMINA_MENSUAL", "NOMINA_QUINCENAL"})
+    @DisplayName("Comentar una prestación en CERRADO lanza ComentarioNoPermitidoException")
+    void comentar_prestacionCerrada_lanzaExcepcion(TipoProceso tipo) {
+        procesoExiste(proceso(EstadoProceso.CERRADO, tipo));
+
+        assertThrows(ComentarioNoPermitidoException.class,
+                () -> service.comentar(PROCESO_ID, "texto", AUDITOR_ID));
+
+        verify(procesoRepository, never()).save(any());
+    }
+
 
     @ParameterizedTest(name = "comentar proceso tipo {0}")
     @EnumSource(TipoProceso.class)
