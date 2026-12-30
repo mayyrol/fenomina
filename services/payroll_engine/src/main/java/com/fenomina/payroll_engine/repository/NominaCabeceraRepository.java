@@ -48,6 +48,7 @@ public interface NominaCabeceraRepository extends JpaRepository<NominaCabecera, 
                 AND p.anio = :anio
                 AND p.periodo >= :periodoInicio
                 AND p.periodo <= :periodoFin
+                AND (p.fechaFinPeriodo IS NULL OR p.fechaFinPeriodo >= :fechaIngreso)
             )
             ORDER BY nc.periodoCotiNomina ASC
             """)
@@ -56,7 +57,8 @@ public interface NominaCabeceraRepository extends JpaRepository<NominaCabecera, 
             @Param("anio") Integer anio,
             @Param("periodoInicio") Integer periodoInicio,
             @Param("periodoFin") Integer periodoFin,
-            @Param("estadoPagado") EstadoProceso estadoPagado
+            @Param("estadoPagado") EstadoProceso estadoPagado,
+            @Param("fechaIngreso") LocalDate fechaIngreso
     );
 
     @Query("SELECT COUNT(nc) FROM NominaCabecera nc WHERE nc.fkProcesoLiquiId = :procesoId")

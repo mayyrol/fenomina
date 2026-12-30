@@ -174,7 +174,8 @@ public class LiquidacionCesantiasServiceImpl implements LiquidacionCesantiasServ
                         proceso.getAnio(),
                         1,
                         12,
-                        EstadoProceso.PAGADO
+                        EstadoProceso.PAGADO,
+                        fechaIngreso
                 );
 
         int diasLiquidados;
