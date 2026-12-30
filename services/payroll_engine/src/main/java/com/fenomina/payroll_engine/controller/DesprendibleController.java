@@ -162,6 +162,15 @@ public class DesprendibleController {
                 .toList();
     }
 
+    private LocalDate desdeIngreso(Long empresaId, Long empleadoId, LocalDate inicio) {
+        return masterDataClient.findEmpleadosActivos(empresaId).stream()
+                .filter(e -> e.empleadoId().equals(empleadoId))
+                .map(EmpleadoDTO::fechaIngresoEmp)
+                .filter(ingreso -> ingreso != null && ingreso.isAfter(inicio))
+                .findFirst()
+                .orElse(inicio);
+    }
+
     @GetMapping("/prima/preview/{empresaId}/empleado/{empleadoId}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'RRHH')")
     public ResponseEntity<Map<String, Object>> getPreviewPrimaEmpleado(
@@ -182,7 +191,8 @@ public class DesprendibleController {
 
         // Cabeceras de nóminas pagadas del empleado en el semestre
         List<NominaCabecera> cabeceras = nominaCabeceraRepository
-                .findNominasDelSemestre(empleadoId, empresaId, fechaInicio, fechaFin);
+                .findNominasDelSemestre(empleadoId, empresaId,
+                        desdeIngreso(empresaId, empleadoId, fechaInicio), fechaFin);
 
         // Sumar días laborados (concepto ID=1)
         int diasLaborados = cabeceras.stream()
@@ -274,7 +284,9 @@ public class DesprendibleController {
 
         // Nóminas pagadas del año, igual que la liquidación
         List<NominaCabecera> cabeceras = nominaCabeceraRepository.findNominasDelSemestre(
-                empleadoId, empresaId, LocalDate.of(anio, 1, 1), LocalDate.of(anio, 12, 31));
+                empleadoId, empresaId,
+                desdeIngreso(empresaId, empleadoId, LocalDate.of(anio, 1, 1)),
+                LocalDate.of(anio, 12, 31));
 
         Map<Long, ConceptoNominaDTO> conceptosPorId = masterDataClient.findAllConceptosNomina()
                 .stream()

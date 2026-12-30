@@ -181,7 +181,8 @@ public class LiquidacionPrimaServiceImpl implements LiquidacionPrimaService {
                         proceso.getAnio(),
                         periodoInicio,
                         periodoFin,
-                        EstadoProceso.PAGADO
+                        EstadoProceso.PAGADO,
+                        fechaIngreso
                 );
 
         // Días laborados: suma de cantidad_concept
